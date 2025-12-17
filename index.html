@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matriz de Memoria Visual Digital</title>
+    <style>
+        :root {
+            --bg-color: #0b1120;
+            --panel-bg: #1e293b;
+            --text-color: #e2e8f0;
+            --text-muted: #94a3b8;
+            --accent-color: #38bdf8;       /* Celeste brillante */
+            --accent-dim: #0ea5e9;         /* Celeste oscuro */
+            --highlight-row: rgba(56, 189, 248, 0.1);
+            --grid-border: #334155;
+            --self-color: #818cf8;         /* Indigo */
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- LEFT SIDE: THE GRID --- */
+        .main-container {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--grid-border);
+        }
+
+        header {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--grid-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #0f172a;
+        }
+
+        h1 {
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .badge {
+            background: var(--self-color);
+            color: white;
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        .grid-wrapper {
+            flex: 1;
+            padding: 20px;
+            overflow: auto;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: auto repeat(10, 1fr);
+            gap: 1px;
+            background-color: var(--grid-border);
+            border: 1px solid var(--grid-border);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* Headers */
+        .col-header, .row-header {
+            background-color: var(--bg-color);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 5px;
+            transition: color 0.2s;
+        }
+
+        .col-header {
+            height: 120px;
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            border-bottom: 2px solid transparent;
+        }
+
+        .row-header {
+            width: 120px;
+            justify-content: flex-end;
+            padding-right: 15px;
+            border-right: 2px solid transparent;
+        }
+
+        /* Cells */
+        .cell {
+            width: 50px;
+            height: 50px;
+            background-color: #162032;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .cell span {
+            font-size: 1.5rem;
+            opacity: 0.5;
+            transition: opacity 0.2s;
+        }
+
+        .cell.self {
+            background-color: rgba(99, 102, 241, 0.05);
+        }
+        
+        .cell.self span {
+            opacity: 1;
+            filter: drop-shadow(0 0 5px rgba(99,102,241,0.5));
+        }
+
+        /* Hover & Active States */
+        .cell:hover {
+            background-color: var(--accent-dim);
+            z-index: 10;
+            transform: scale(1.1);
+        }
+
+        .cell.active {
+            background-color: var(--accent-color);
+            box-shadow: 0 0 15px var(--accent-color);
+            z-index: 20;
+        }
+        
+        .cell.active span { opacity: 1; color: white; }
+
+        /* Highlight Guides */
+        .col-header.highlight { color: var(--accent-color); border-bottom-color: var(--accent-color); background: var(--highlight-row); }
+        .row-header.highlight { color: var(--accent-color); border-right-color: var(--accent-color); background: var(--highlight-row); }
+
+        /* --- RIGHT SIDE: INFO PANEL --- */
+        .info-panel {
+            flex: 1;
+            background-color: var(--panel-bg);
+            padding: 3rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.2);
+            overflow-y: auto;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--text-muted);
+            opacity: 0.6;
+        }
+
+        .content-box {
+            opacity: 0;
+            transform: translateX(20px);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: none;
+        }
+
+        .content-box.visible {
+            opacity: 1;
+            transform: translateX(0);
+            display: block;
+        }
+
+        .relation-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--grid-border);
+        }
+
+        .concept-badge {
+            background: rgba(56, 189, 248, 0.1);
+            color: var(--accent-color);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+        }
+
+        .connector { font-size: 1.5rem; color: var(--text-muted); }
+
+        .explanation {
+            font-size: 1.2rem;
+            line-height: 1.6;
+            color: #cbd5e1;
+        }
+
+        .explanation strong {
+            color: white;
+            font-weight: 600;
+        }
+
+        .explanation p { margin-bottom: 1rem; }
+
+        /* Responsive */
+        @media (max-width: 1000px) {
+            body { flex-direction: column; overflow: auto; height: auto; }
+            .main-container { border-right: none; border-bottom: 1px solid var(--grid-border); height: auto; }
+            .grid-wrapper { height: 60vh; align-items: center; }
+            .info-panel { height: auto; min-height: 40vh; padding: 2rem; }
+            .cell { width: 35px; height: 35px; }
+            .cell span { font-size: 1rem; }
+            .col-header { height: 80px; }
+            .row-header { width: 80px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <header>
+            <h1>
+                <span style="font-size: 2rem;">⚡</span>
+                Matriz de Información
+                <span class="badge">V Final</span>
+            </h1>
+            <div style="text-align: right; font-size: 0.85rem; color: var(--text-muted);">
+                <strong>Memoria Visual Digital</strong><br>
+                Ingeniería de Sistemas
+            </div>
+        </header>
+
+        <div class="grid-wrapper">
+            <div id="grid" class="grid">
+                <!-- Javascript generará la grilla aquí -->
+            </div>
+        </div>
+    </div>
+
+    <div class="info-panel">
+        <div id="emptyState" class="empty-state">
+            <div style="font-size: 4rem; margin-bottom: 1rem; opacity: 0.3;">🖱️</div>
+            <h3>Explora el Sistema</h3>
+            <p>Haz clic en cualquier punto de la matriz para ver cómo se relacionan los conceptos.</p>
+        </div>
+
+        <div id="contentBox" class="content-box">
+            <div class="relation-header">
+                <div id="badge1" class="concept-badge">Internet</div>
+                <div class="connector">+</div>
+                <div id="badge2" class="concept-badge">Formatos</div>
+            </div>
+            <div id="explanationText" class="explanation">
+                <!-- Texto inyectado aquí -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURACIÓN DE CONCEPTOS ---
+        const concepts = [
+            { id: "internet", name: "Internet", icon: "🌐" },
+            { id: "formatos", name: "Formatos Img", icon: "🖼️" },
+            { id: "gui", name: "GUI", icon: "🖥️" },
+            { id: "metaforas", name: "Metáforas", icon: "📁" },
+            { id: "iconos", name: "Íconos", icon: "🔍" },
+            { id: "responsive", name: "Responsive", icon: "📱" },
+            { id: "comvisual", name: "Com. Visual", icon: "👁️" },
+            { id: "ux", name: "Diseño UX", icon: "❤️" },
+            { id: "accesibilidad", name: "Accesibilidad", icon: "♿" },
+            { id: "wcag", name: "WCAG 2.0", icon: "📋" }
+        ];
+
+        // --- 2. BASE DE CONOCIMIENTO (RELACIONES SIMPLES) ---
+        const relationsDatabase = {
+            
+            // === INTERNET ===
+            "internet-internet": "<p>Es la red gigante que conecta computadoras en todo el mundo. Sin ella, ninguno de los otros conceptos funcionaría en la web.</p>",
+            "formatos-internet": "<p>Para que las imágenes viajen rápido por Internet, hay que elegir el formato correcto (JPG, PNG) y que no pesen mucho. Si pesan demasiado, la conexión se siente lenta.</p>",
+            "gui-internet": "<p>Usamos el navegador (que es una interfaz gráfica) para poder 'ver' y navegar por Internet fácilmente, sin tener que escribir códigos complejos.</p>",
+            "internet-metaforas": "<p>Como Internet es invisible, usamos metáforas como 'Nube' o 'Sitio Web' para entender dónde están guardadas nuestras cosas.</p>",
+            "iconos-internet": "<p>Iconos como el de Wi-Fi, 4G o el de Carga nos dicen si estamos conectados a Internet o si la señal es débil.</p>",
+            "internet-responsive": "<p>Como nos conectamos a Internet desde celulares, teles y computadoras, el diseño de las páginas tiene que adaptarse a cualquier pantalla.</p>",
+            "comvisual-internet": "<p>Internet es el lugar principal donde vemos diseño gráfico hoy en día. Antes era el papel, ahora son las pantallas conectadas a la red.</p>",
+            "internet-ux": "<p>Si el Internet está lento, la experiencia es mala. Pero un buen diseño ayuda a que la espera no se sienta tan larga.</p>",
+            "accesibilidad-internet": "<p>Internet es para todos. La accesibilidad se asegura de que nadie se quede fuera de la red por tener una discapacidad.</p>",
+            "internet-wcag": "<p>Las reglas WCAG son las normas oficiales que ordenan Internet para que sea un lugar accesible para todas las personas.</p>",
+
+            // === FORMATOS DE IMAGEN ===
+            "formatos-formatos": "<p>Elegir entre JPG, PNG o SVG depende de si queremos calidad fotográfica o dibujos que no se pixelen nunca.</p>",
+            "formatos-gui": "<p>Muchos botones y fondos de la interfaz son imágenes. Si usamos el formato SVG, se ven nítidos y perfectos en cualquier pantalla.</p>",
+            "formatos-metaforas": "<p>Para dibujar una carpeta o una papelera en la pantalla, necesitamos usar un archivo de imagen que represente ese objeto.</p>",
+            "formatos-iconos": "<p>Los íconos modernos suelen ser formato SVG (vectores) para que pesen muy poco y se vean perfectos al agrandarlos.</p>",
+            "formatos-responsive": "<p>Las imágenes en la web tienen que poder estirarse o encogerse según el tamaño del celular sin verse borrosas o pixeladas.</p>",
+            "comvisual-formatos": "<p>Si elegimos mal el formato y la imagen se ve pixelada, el mensaje visual falla y la página se ve poco profesional.</p>",
+            "formatos-ux": "<p>Si una imagen pesa mucho, la página tarda en cargar y el usuario se va. Elegir el formato correcto hace que todo sea rápido.</p>",
+            "accesibilidad-formatos": "<p>Las computadoras no 'ven' imágenes, así que hay que ponerles una descripción (texto alternativo) para que los ciegos sepan qué son.</p>",
+            "formatos-wcag": "<p>Las normas WCAG obligan a que toda imagen que transmita información tenga su descripción en texto.</p>",
+
+            // === GUI (INTERFAZ GRÁFICA) ===
+            "gui-gui": "<p>Es el sistema de ventanas, menús y botones que nos deja usar la computadora visualmente sin tener que escribir código.</p>",
+            "gui-metaforas": "<p>La interfaz gráfica usa metáforas (como el escritorio y las carpetas) para que sepamos usarla por intuición, como si fuera una oficina real.</p>",
+            "gui-iconos": "<p>La interfaz está llena de íconos. Son los botones gráficos que tocamos para hacer cosas como guardar o cerrar.</p>",
+            "gui-responsive": "<p>La interfaz moderna es flexible. En el celular se acomoda de una forma (vertical) y en la compu de otra (horizontal).</p>",
+            "comvisual-gui": "<p>Usamos colores y tamaños en la interfaz para que sepas qué es importante tocar y qué no.</p>",
+            "gui-ux": "<p>Si la interfaz es fácil de entender, la experiencia de usuario es buena. Si es confusa y no encuentras los botones, la experiencia es mala.</p>",
+            "accesibilidad-gui": "<p>Una buena interfaz se puede usar solo con el teclado, sin necesidad de mouse, para que sea accesible para personas con problemas motores.</p>",
+            "gui-wcag": "<p>Las reglas dicen qué tan grandes deben ser los botones y qué contraste deben tener los colores para que se vean bien.</p>",
+
+            // === METÁFORAS DIGITALES ===
+            "metaforas-metaforas": "<p>Ayudan a entender cosas nuevas comparándolas con cosas que ya conocemos de la vida real (como una papelera de reciclaje).</p>",
+            "iconos-metaforas": "<p>Casi todos los íconos son metáforas: usamos una lupa para 'buscar' o una casa para ir al 'inicio'.</p>",
+            "metaforas-responsive": "<p>En el celular, las metáforas se simplifican para ahorrar espacio. El menú completo se convierte en tres rayitas (hamburguesa).</p>",
+            "comvisual-metaforas": "<p>El diseño visual es el que dibuja la metáfora para que se parezca al objeto real y la entendamos rápido.</p>",
+            "metaforas-ux": "<p>Si usas metáforas conocidas, el usuario aprende rápido a usar tu aplicación porque ya sabe cómo funciona el objeto real.</p>",
+            "accesibilidad-metaforas": "<p>Las metáforas deben ser claras para no confundir a nadie, especialmente a gente mayor o con discapacidad cognitiva.</p>",
+            "metaforas-wcag": "<p>Las normas piden que todo sea 'Comprensible', así que las metáforas no deben ser raras ni difíciles de entender.</p>",
+
+            // === ÍCONOS ===
+            "iconos-iconos": "<p>Son dibujos simples que funcionan como botones. Ahorran espacio en la pantalla y se entienden en cualquier idioma.</p>",
+            "iconos-responsive": "<p>En pantallas chicas como las del celular, quitamos el texto y dejamos solo el ícono para que quepa todo.</p>",
+            "comvisual-iconos": "<p>Un ícono es comunicación pura: dice mucho con pocas líneas, como una señal de tráfico.</p>",
+            "iconos-ux": "<p>Reconocemos los íconos muy rápido (como el de Home). Eso hace que navegar por la app sea fluido y fácil.</p>",
+            "accesibilidad-iconos": "<p>Los íconos deben tener una etiqueta invisible que diga qué hacen (ej: 'Buscar'), para los que no pueden verlos.</p>",
+            "iconos-wcag": "<p>Las normas dicen que los íconos táctiles deben tener un tamaño mínimo para poder tocarlos bien con el dedo sin equivocarse.</p>",
+
+            // === RESPONSIVE DESIGN ===
+            "responsive-responsive": "<p>Es la técnica que hace que la página web se vea bien tanto en un celular pequeño como en una pantalla gigante.</p>",
+            "comvisual-responsive": "<p>Aunque el diseño cambie de tamaño al pasar a celular, el mensaje y los colores de la marca deben mantenerse igual.</p>",
+            "responsive-ux": "<p>Hoy en día casi todos entran desde el celular. Si tu web no se adapta y hay que hacer zoom, la experiencia es horrible.</p>",
+            "accesibilidad-responsive": "<p>El diseño adaptable ayuda mucho a la gente que necesita hacer zoom para ver las letras grandes.</p>",
+            "responsive-wcag": "<p>Hay una regla que dice que el sitio no debe romperse ni esconder información si lo ves en una pantalla muy angosta.</p>",
+
+            // === COMUNICACIÓN VISUAL ===
+            "comvisual-comvisual": "<p>Es usar el diseño, los colores y las formas para guiar al ojo y comunicar un mensaje sin usar tantas palabras.</p>",
+            "comvisual-ux": "<p>Si algo se ve bien y ordenado, sentimos que funciona mejor y nos da más confianza al usarlo.</p>",
+            "accesibilidad-comvisual": "<p>No basta con usar colores para avisar algo (como un error en rojo), hay que usar texto o íconos también para los daltónicos.</p>",
+            "comvisual-wcag": "<p>Hay una regla matemática para el contraste de color: texto oscuro sobre fondo claro (o al revés) para que se lea bien.</p>",
+
+            // === DISEÑO UX ===
+            "ux-ux": "<p>Es pensar en la persona que usa la app. El objetivo es que sea fácil, útil y agradable de usar.</p>",
+            "accesibilidad-ux": "<p>Si tu web no la pueden usar personas con discapacidad, entonces tu Experiencia de Usuario no es buena porque excluye gente.</p>",
+            "ux-wcag": "<p>Cumplir las normas WCAG suele hacer que la web sea más fácil de usar para todo el mundo, no solo para discapacitados.</p>",
+
+            // === ACCESIBILIDAD & WCAG ===
+            "accesibilidad-accesibilidad": "<p>Es eliminar barreras para que cualquiera pueda usar la web, sin importar si ve bien, oye bien o puede usar el mouse.</p>",
+            "accesibilidad-wcag": "<p>La Accesibilidad es el objetivo (inclusión) y las WCAG son las instrucciones o manual paso a paso para lograrlo.</p>",
+            "wcag-wcag": "<p>Son los documentos oficiales que explican cómo hacer una web accesible. Tienen niveles A, AA y AAA según qué tanto cumplen.</p>"
+        };
+
+        // --- 3. LÓGICA ---
+        function getRelation(id1, id2) {
+            // Buscar A-B o B-A
+            if (relationsDatabase[`${id1}-${id2}`]) return relationsDatabase[`${id1}-${id2}`];
+            if (relationsDatabase[`${id2}-${id1}`]) return relationsDatabase[`${id2}-${id1}`];
+            
+            // Texto por defecto sencillo
+            const c1 = concepts.find(c => c.id === id1).name;
+            const c2 = concepts.find(c => c.id === id2).name;
+            return `<p><strong>${c1}</strong> y <strong>${c2}</strong> trabajan juntos. Uno ayuda a que el otro funcione mejor o sea más fácil de entender para el usuario.</p>`;
+        }
+
+        function initGrid() {
+            const grid = document.getElementById('grid');
+            
+            // Esquina vacía
+            const corner = document.createElement('div');
+            grid.appendChild(corner);
+
+            // Headers
+            concepts.forEach(c => {
+                const ch = document.createElement('div');
+                ch.className = 'col-header';
+                ch.id = `col-header-${c.id}`;
+                ch.innerText = c.name;
+                grid.appendChild(ch);
+            });
+
+            // Filas y Celdas
+            concepts.forEach(rowC => {
+                const rh = document.createElement('div');
+                rh.className = 'row-header';
+                rh.id = `row-header-${rowC.id}`;
+                rh.innerText = rowC.name;
+                grid.appendChild(rh);
+
+                concepts.forEach(colC => {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    if (rowC.id === colC.id) {
+                        cell.classList.add('self');
+                        cell.innerHTML = `<span>${rowC.icon}</span>`;
+                    } else {
+                        cell.innerHTML = `<span>•</span>`;
+                    }
+                    cell.addEventListener('mouseenter', () => highlight(rowC, colC, cell));
+                    cell.addEventListener('click', () => highlight(rowC, colC, cell));
+                    grid.appendChild(cell);
+                });
+            });
+        }
+
+        function highlight(r, c, cell) {
+            document.querySelectorAll('.cell').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.col-header').forEach(el => el.classList.remove('highlight'));
+            document.querySelectorAll('.row-header').forEach(el => el.classList.remove('highlight'));
+
+            cell.classList.add('active');
+            document.getElementById(`col-header-${c.id}`).classList.add('highlight');
+            document.getElementById(`row-header-${r.id}`).classList.add('highlight');
+
+            updateInfo(r, c);
+        }
+
+        function updateInfo(r, c) {
+            document.getElementById('emptyState').style.display = 'none';
+            const contentBox = document.getElementById('contentBox');
+            contentBox.classList.remove('visible');
+            
+            setTimeout(() => {
+                document.getElementById('badge1').innerText = r.name;
+                document.getElementById('badge2').innerText = c.name;
+                document.getElementById('explanationText').innerHTML = getRelation(r.id, c.id);
+                contentBox.classList.add('visible');
+            }, 50);
+        }
+
+        initGrid();
+    </script>
+</body>
+</html>
